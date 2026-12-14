@@ -3,7 +3,7 @@ description: Check TLS, SSH, JWKS and DNSSEC for post-quantum readiness (read-on
 author: Qloak
 branding:
   icon: shield
-  color: green
+  color: purple
 inputs:
   targets:
     description: Space- or newline-separated targets (example.com, example.com:8443, ssh://example.com, jwks+https://..., dnssec://example.com).

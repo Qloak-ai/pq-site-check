@@ -1,14 +1,24 @@
-# pq-site-check
+<p align="center"><img src=".github/preview.png" alt="pq-site-check" width="100%"></p>
 
-Is your server ready for quantum computers? `pq-site-check` connects to TLS, SSH and (optionally) JWKS endpoints,
-looks up a domain's DNSSEC setup, reads what they offer, and says in plain language what is fine, what is not, and
-how to fix it. It writes text,
-JSON, a self-contained HTML page and a CycloneDX 1.6 cryptography bill of materials (CBOM).
+A read-only checker that tells you whether your TLS, SSH, JWKS and DNSSEC endpoints are ready for quantum computers,
+and what to change if they are not.
 
-**Who it is for:** anyone running web servers, APIs, RPC nodes or SSH hosts who wants to know whether traffic
-recorded today could be decrypted by a quantum computer later ("harvest now, decrypt later"), and what to change.
+[qloak-ai.xyz](https://qloak-ai.xyz) · [X](https://x.com/qloakai) · [All repos](https://github.com/Qloak-ai)
+
+Traffic recorded today can be decrypted later, once a large quantum computer exists ("harvest now, decrypt later").
+pq-site-check connects to the services you name, reads what they offer, and explains in plain words what is fine,
+what is not and how to fix it. It is for anyone running web servers, APIs, RPC nodes or SSH hosts.
 
 **Status: beta, not audited.** Version 0.2.0. Go standard library only, no other dependencies.
+
+## What it does
+
+- Offers each TLS key-exchange group on its own, hybrids included, and records which ones the server accepts.
+- Reads an SSH server's key-exchange offer before any login, and the key types a JWKS endpoint publishes.
+- Looks up a domain's DNSSEC chain (DNSKEY, DS, signing algorithms) through a recursive resolver.
+- Gives every finding a level, a code, an explanation and fix steps.
+- Writes text, JSON, a self-contained HTML page and a CycloneDX 1.6 cryptography bill of materials (CBOM).
+- Ships as a GitHub Action with a job summary and a `verdict` output.
 
 ## Quick start
 
@@ -20,7 +30,7 @@ pq-site-check example.com ssh://example.com dnssec://example.com
 pq-site-check -hosts my-hosts.txt -json report.json -html report.html -cbom cbom.json
 ```
 
-Or from a clone:
+From a clone:
 
 ```sh
 git clone https://github.com/Qloak-ai/pq-site-check && cd pq-site-check
@@ -43,7 +53,28 @@ Targets: `example.com` (TLS, port 443), `example.com:8443`, `ssh://example.com[:
 | `-q` | no text report |
 | `-resolver HOST:PORT` | DNS resolver for `dnssec://` targets (default: first `nameserver` in /etc/resolv.conf) |
 
-## What it checks
+In GitHub Actions:
+
+```yaml
+- uses: Qloak-ai/pq-site-check@main
+  with:
+    targets: example.com ssh://example.com dnssec://example.com
+    fail-on: warn          # none, warn or fail
+    output-dir: pq-report  # report.json, report.html, report.txt, cbom.json
+    resolver: 9.9.9.9:53   # optional, for dnssec:// targets
+```
+
+The text report goes to the job summary and the overall verdict to the `verdict` output. Pin a commit hash
+instead of `main` in production workflows.
+
+`report/index.html` opens a JSON report in the browser without uploading it anywhere; `-html` writes the same page
+with the report already inside.
+
+`presets/crypto-infra.txt` is an optional input list of public crypto-infrastructure host names (RPC gateways,
+explorers, wallet back ends): `pq-site-check -hosts presets/crypto-infra.txt`. It lists places to look, not results;
+this repository publishes no results about named companies.
+
+## How it works
 
 **TLS key exchange (the urgent part).** A normal handshake shows the version and the group a current client gets.
 Then each group is offered on its own: the hybrids X25519MLKEM768, SecP256r1MLKEM768 and SecP384r1MLKEM1024, pure
@@ -98,32 +129,7 @@ Checked on 2026-12-07:
   ([release notes](https://www.openssh.com/releasenotes.html)).
 - Behind a CDN or managed load balancer, the edge terminates TLS; its settings decide the result.
 
-## GitHub Action
-
-```yaml
-- uses: Qloak-ai/pq-site-check@main
-  with:
-    targets: example.com ssh://example.com dnssec://example.com
-    fail-on: warn          # none, warn or fail
-    output-dir: pq-report  # report.json, report.html, report.txt, cbom.json
-    resolver: 9.9.9.9:53   # optional, for dnssec:// targets
-```
-
-The text report goes to the job summary and the overall verdict to the `verdict` output. Pin a commit hash
-instead of `main` in production workflows.
-
-## Static report page
-
-`report/index.html` opens a JSON report in the browser without uploading it anywhere. `-html` writes the same page
-with the report embedded.
-
-## Preset list
-
-`presets/crypto-infra.txt` lists public crypto-infrastructure host names (RPC gateways, explorers, wallet back
-ends) to use as input: `pq-site-check -hosts presets/crypto-infra.txt`. It is a list of places to look, not a list
-of results; this repository publishes no results about named companies.
-
-## Known answers
+## Tests and known answers
 
 - `go test ./...` starts Go TLS servers in fixed configurations (all hybrids, one hybrid, classical only, TLS 1.2
   only, untrusted RSA-1024) and fake SSH servers with fixed KEXINIT offers (ML-KEM, sntrup761 only, classical, and
@@ -155,4 +161,4 @@ ci/                CI workflow (copy to .github/workflows/ to enable)
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE).
